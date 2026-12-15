@@ -34,6 +34,29 @@ public class GitHubReleaseResolverTests
         Directory.CreateDirectory(PackageFolder);
     }
 
+    [Theory]
+    [InlineData("1.0.0", "1.0.0")]
+    [InlineData("v1.0.0", "1.0.0")]
+    [InlineData("V1.2", "1.2")]
+    [InlineData("v2.0.0-beta", "2.0.0-beta")]
+    public void TryParseTag_ParsesVersions(string tag, string expected)
+    {
+        Assert.True(GitHubReleaseResolver.TryParseTag(tag, out var version));
+        Assert.Equal(new NuGetVersion(expected), version);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("v")]
+    [InlineData("release-1")]
+    [InlineData("latest")]
+    [InlineData("vv1.0.0")]
+    public void TryParseTag_RejectsInvalidTags(string? tag)
+    {
+        Assert.False(GitHubReleaseResolver.TryParseTag(tag, out _));
+    }
+
     [Fact]
     public async Task GetPackageVersionsAsync_CanFindMultipleItems()
     {
