@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -29,6 +30,7 @@ public class GitHubReleaseResolver : IPackageResolver, IPackageResolverDownloadS
     private CommonPackageResolverSettings _commonResolverSettings;
 
     private List<NuGetVersion> _versions = new List<NuGetVersion>();
+    private Dictionary<NuGetVersion, Release> _releasesByVersion = new Dictionary<NuGetVersion, Release>();
     
     // For JSON based releases.
     private ReleaseMetadata? _releaseMetadataForNonTag;
@@ -70,8 +72,15 @@ public class GitHubReleaseResolver : IPackageResolver, IPackageResolverDownloadS
 
             if (_configuration.InheritVersionFromTag)
             {
-                var result = releasesEnumerable.Select(x => new NuGetVersion(x.TagName)).ToList();
-                result.Sort((a, b) => a.CompareTo(b));
+                foreach (var release in releasesEnumerable)
+                {
+                    // Skip invalid tags
+                    if (TryParseTag(release.TagName, out var version))
+                        _releasesByVersion.TryAdd(version, release);
+                }
+
+                var result = new List<NuGetVersion>(_releasesByVersion.Keys);
+                result.Sort();
                 _versions = result;
             }
             else
@@ -111,12 +120,10 @@ public class GitHubReleaseResolver : IPackageResolver, IPackageResolverDownloadS
 
     private async Task<string> GetVersionDownloadUrl(NuGetVersion version, ReleaseMetadataVerificationInfo verificationInfo)
     {
-        Release release;
+        Release? release;
         if (_configuration.InheritVersionFromTag)
         {
-            var releases = await _client!.Repository.Release.GetAll(_configuration.UserName, _configuration.RepositoryName);
-            release = releases.FirstOrDefault(x => new NuGetVersion(x.TagName).Equals(version))!;
-            if (release == null)
+            if (!_releasesByVersion.TryGetValue(version, out release))
                 throw new GitHubResolverException($"No suitable GitHub Release found at {_configuration.UserName}/{_configuration.RepositoryName}");
         }
         else
@@ -187,12 +194,10 @@ public class GitHubReleaseResolver : IPackageResolver, IPackageResolverDownloadS
     /// <inheritdoc />
     public async ValueTask<ReleaseMetadata?> GetReleaseMetadataAsync(CancellationToken token)
     {
-        Release release;
+        Release? release;
         if (_configuration.InheritVersionFromTag)
         {
-            var releases = await _client!.Repository.Release.GetAll(_configuration.UserName, _configuration.RepositoryName);
-            release = releases.FirstOrDefault(x => new NuGetVersion(x.TagName).Equals(_versions.Last()))!;
-            if (release == null)
+            if (_versions.Count == 0 || !_releasesByVersion.TryGetValue(_versions[_versions.Count - 1], out release))
                 return null;
         }
         else
@@ -201,5 +206,20 @@ public class GitHubReleaseResolver : IPackageResolver, IPackageResolverDownloadS
         }
 
         return await TryGetReleaseMetadataAsync(release);
+    }
+
+    /// <summary>
+    /// Parses a tag as a version. Ignores 'v' prefix.
+    /// </summary>
+    public static bool TryParseTag(string? tag, [NotNullWhen(true)] out NuGetVersion? version)
+    {
+        version = null;
+        if (string.IsNullOrEmpty(tag))
+            return false;
+
+        if (tag!.Length > 1 && (tag[0] == 'v' || tag[0] == 'V'))
+            tag = tag.Substring(1);
+
+        return NuGetVersion.TryParse(tag, out version);
     }
 }
