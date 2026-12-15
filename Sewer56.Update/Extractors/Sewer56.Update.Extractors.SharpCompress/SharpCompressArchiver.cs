@@ -33,7 +33,7 @@ public class SharpCompressArchiver : IPackageArchiver
     public Task CreateArchiveAsync(List<string> relativeFilePaths, string baseDirectory, string destPath, CreateArchiveExtras extras, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
     {
         using Stream stream = File.OpenWrite(destPath);
-        using var writer = WriterFactory.Open(stream, _archiveType, _writerOptions);
+        using var writer = WriterFactory.OpenWriter(stream, _archiveType, _writerOptions);
         var progressSlicer = new ProgressSlicer(progress);
 
         for (var x = 0; x < relativeFilePaths.Count; x++)
