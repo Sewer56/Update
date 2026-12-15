@@ -27,7 +27,7 @@ public class SharpCompressExtractor : IPackageExtractor
     {
         var createdDirectorySet = new CreatedDirectorySet();
         await using var fileStream = File.Open(sourceFilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using IReader? reader = ReaderFactory.Open(fileStream);
+        using IReader? reader = ReaderFactory.OpenReader(fileStream);
 
         long totalStreamSize = fileStream.Length;
         var progressSlicer   = new ProgressSlicer(progress);
