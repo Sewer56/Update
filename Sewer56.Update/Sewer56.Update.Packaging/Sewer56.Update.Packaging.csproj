@@ -17,7 +17,7 @@ Contains the necessary component for creating packages and releases.</Descriptio
     <RepositoryUrl>https://github.com/Sewer56/Update</RepositoryUrl>
     <PackageTags>update;netcore;dotnet;packaging</PackageTags>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-    <Version>3.0.1</Version>
+    <Version>3.0.2</Version>
     <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
 
